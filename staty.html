@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Verze nahrána: 02.12.2026 19:57 -->
+<!-- Verze nahrána: 02.12.2026 20:19 -->
 <html lang="cs">
 <head>
 <meta charset="UTF-8">
@@ -34,6 +34,7 @@
     border: 2px solid #c9cfdb; background: #fff; font-size: 1.1rem;
   }
   select:focus, input[type=text]:focus { outline: none; border-color: #2f5bd3; }
+  .kind-note { font-size: 0.88rem; color: #6b7385; margin-top: 6px; line-height: 1.35; }
   .setup .btn { margin-top: 16px; width: 100%; font-size: 1.15rem; padding: 14px; }
   .stats { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.95rem; margin-bottom: 12px; }
   .stats span { background: #eef1f7; border-radius: 8px; padding: 5px 10px; }
@@ -58,8 +59,7 @@
   }
   .history li .q { font-weight: 600; }
   .history li.ok { color: #1b7f3b; }
-  .history li.help { color: #c62828; }
-  .history li .note { font-size: 0.85rem; opacity: 0.8; }
+  .history li.help { color: #c62828; }  .history li .note { font-size: 0.85rem; opacity: 0.8; }
   .done { text-align: center; }
   .done h2 { margin-top: 0; }
   .done p { font-size: 1.15rem; }
@@ -85,6 +85,13 @@
 
   <!-- NASTAVENÍ -->
   <div class="card setup" id="setup">
+    <label for="selKind">Druh zkratek</label>
+    <select id="selKind">
+      <option value="mpz">MPZ – značky na autech (SPZ)</option>
+      <option value="iso">ISO – mezinárodní kódy zemí</option>
+    </select>
+    <div class="kind-note" id="kindNote"></div>
+
     <label for="selCont">Světadíl</label>
     <select id="selCont"></select>
 
@@ -224,6 +231,35 @@ const DATA = {
   ]
 };
 
+// MPZ – mezinárodní poznávací značky vozidel (kódy registrované u OSN), klíč = ISO kód
+// Zdroj: Wikipedia „International vehicle registration code“, tabulka Current codes (ověřeno 02.12.2026)
+const MPZ = {
+  AT:"A", AF:"AFG", AL:"AL", AM:"AM", AD:"AND", AU:"AUS", AI:"AXA", AZ:"AZ", BE:"B", BD:"BD",
+  BB:"BDS", BF:"BF", BG:"BG", BZ:"BH", BA:"BIH", BO:"BOL", BR:"BR", BH:"BRN", BN:"BRU", BS:"BS",
+  VG:"BVI", BW:"BW", BY:"BY", CM:"CAM", CA:"CDN", CD:"CGO", CH:"CH", CI:"CI", LK:"CL", CO:"CO",
+  CR:"CR", CU:"CU", CY:"CY", CZ:"CZ", DE:"D", DK:"DK", DO:"DOM", BJ:"DY", DZ:"DZ", ES:"E",
+  KE:"EAK", TZ:"EAT", UG:"EAU", EC:"EC", EG:"EG", ER:"ER", SV:"ES", EE:"EST", ET:"ETH", FR:"F",
+  FI:"FIN", FJ:"FJI", LI:"FL", FO:"FO", GA:"G", GG:"GBG", JE:"GBJ", IM:"GBM", GI:"GBZ", GT:"GCA",
+  GE:"GE", GH:"GH", GR:"GR", GY:"GUY", HU:"H", HK:"HK", JO:"HKJ", HN:"HN", HR:"HR", IT:"I",
+  IL:"IL", IN:"IND", IR:"IR", IE:"IRL", IQ:"IRQ", IS:"IS", JP:"J", JM:"JA", KG:"KG", KH:"KH",
+  SA:"KSA", KW:"KWT", KZ:"KZ", LU:"L", LA:"LAO", LY:"LAR", LR:"LB", LS:"LS", LT:"LT", LV:"LV",
+  MT:"M", MA:"MA", MY:"MAL", MC:"MC", MD:"MD", MX:"MEX", ME:"MNE", MN:"MGL", MZ:"MOC", MU:"MS",
+  MV:"MV", MW:"MW", MM:"MYA", NO:"N", NA:"NAM", NR:"NAU", NP:"NEP", NI:"NIC", NL:"NL", MK:"NMK",
+  NZ:"NZ", OM:"OM", PT:"P", PA:"PA", PE:"PE", PK:"PK", PL:"PL", PG:"PNG", PY:"PY", QA:"Q",
+  AR:"RA", TW:"RC", CF:"RCA", CG:"RCB", CL:"RCH", GN:"RG", HT:"RH", ID:"RI", MR:"RIM", XK:"RKS",
+  LB:"RL", MG:"RM", ML:"RMM", NE:"RN", RO:"RO", KR:"ROK", UY:"ROU", PH:"RP", SM:"RSM", BI:"RU",
+  RU:"RUS", RW:"RWA", SE:"S", SZ:"SD", SG:"SGP", SK:"SK", SI:"SLO", SR:"SME", SN:"SN", SO:"SO",
+  RS:"SRB", SD:"SUD", SC:"SY", SY:"SYR", TH:"T", TD:"TCH", TG:"TG", TJ:"TJ", TM:"TM", TN:"TN",
+  TO:"TO", TR:"TR", TT:"TT", UA:"UA", AE:"UAE", GB:"UK", US:"USA", UZ:"UZ", VA:"V", VN:"VN",
+  GM:"WAG", SL:"WAL", NG:"WAN", DM:"WD", GD:"WG", LC:"WL", WS:"WS", VC:"WV", YE:"YAR", VE:"YV",
+  ZM:"Z", ZA:"ZA", ZW:"ZW"
+};
+
+const KIND_NOTE = {
+  mpz: "Zkratky na autech – oválná nálepka nebo modrý pruh SPZ (např. Německo = D, Rakousko = A). Státy bez oficiální MPZ (např. Čína) se vynechávají.",
+  iso: "Mezinárodní kódy zemí podle ISO – používají se např. v internetových doménách (.cz, .de) a ve formulářích."
+};
+
 // ---------- pomocné ----------
 const $ = id => document.getElementById(id);
 
@@ -279,32 +315,57 @@ document.addEventListener("webkitfullscreenchange", updateFsBtn);
 
 // ---------- nastavení ----------
 const selCont = $("selCont");
-(function fillContinents() {
-  const total = Object.values(DATA).reduce((s, a) => s + a.length, 0);
+const NO_MPZ = "nemá";
+
+// položky jednoho světadílu pro zvolený druh zkratek
+// MPZ: stát bez oficiální MPZ má odpověď „nemá“ (jen v režimu Stát → zkratka; v opačném režimu se vynechá)
+function itemsOf(cont, kind, mode) {
+  const out = [];
+  for (const row of DATA[cont]) {
+    const [cz, en, iso] = row.split("|");
+    let code = kind === "mpz" ? MPZ[iso] : iso;
+    if (!code) continue;   // stát bez oficiální MPZ se úplně vynechá
+    out.push({ cz, en, code, cont });
+  }
+  return out;
+}
+
+function fillContinents() {
+  const kind = $("selKind").value;
+  const mode = $("selMode").value;
+  const prev = selCont.value;
+  selCont.innerHTML = "";
+  let total = 0;
+  const opts = [];
+  for (const k of Object.keys(DATA)) {
+    const n = itemsOf(k, kind, mode).filter(i => i.code !== NO_MPZ).length;
+    total += n;
+    if (n > 0) opts.push(new Option(`${k} (${n})`, k));
+  }
   selCont.add(new Option(`Vše (${total})`, "__ALL__"));
-  for (const k of Object.keys(DATA)) selCont.add(new Option(`${k} (${DATA[k].length})`, k));
-})();
+  opts.forEach(o => selCont.add(o));
+  if ([...selCont.options].some(o => o.value === prev)) selCont.value = prev;
+  $("kindNote").textContent = KIND_NOTE[kind];
+}
+$("selKind").addEventListener("change", fillContinents);
+$("selMode").addEventListener("change", fillContinents);
+fillContinents();
 
 // ---------- stav hry ----------
-let queue = [], current = null, mode = "state", contSel = "__ALL__";
+let queue = [], current = null, mode = "state", contSel = "__ALL__", kind = "mpz";
 let cntOk = 0;              // správně napoprvé v tomto kole
 let missed = [];            // chybné v tomto kole (špatný pokus nebo HELP) – půjdou do opakování
 let currentMissed = false;  // aktuální položka už měla chybu
 let round = 1, roundTotal = 0;
 
 function buildQueue() {
-  const list = [];
   const conts = contSel === "__ALL__" ? Object.keys(DATA) : [contSel];
-  for (const c of conts) {
-    for (const row of DATA[c]) {
-      const [cz, en, code] = row.split("|");
-      list.push({ cz, en, code, cont: c });
-    }
-  }
+  const list = conts.flatMap(c => itemsOf(c, kind, mode));
   return shuffle(list);
 }
 
 function startGame() {
+  kind = $("selKind").value;
   contSel = selCont.value;
   mode = $("selMode").value;
   round = 1;
@@ -313,7 +374,7 @@ function startGame() {
 
 function startRound(items) {
   queue = items;
-  roundTotal = items.length;
+  roundTotal = items.filter(i => i.code !== NO_MPZ).length;
   cntOk = 0;
   missed = [];
   $("roundInfo").textContent = round === 1 ? "" : `Opakování chybných – ${round - 1}. kolo`;
@@ -331,7 +392,7 @@ function setInputsEnabled(on) {
 }
 
 function updateStats() {
-  $("stLeft").textContent = queue.length + (current ? 1 : 0);
+  $("stLeft").textContent = queue.filter(i => i.code !== NO_MPZ).length + (current ? 1 : 0);
   $("stOk").textContent = cntOk;
   $("stErr").textContent = missed.length + (currentMissed ? 1 : 0);
 }
@@ -346,12 +407,12 @@ function nextQuestion() {
   $("qCont").textContent = contSel === "__ALL__" ? current.cont : "";
   if (mode === "state") {
     $("qAsk").textContent = current.cz;
-    $("qHint").textContent = "Napiš zkratku";
+    $("qHint").textContent = kind === "mpz" ? "Napiš MPZ – zkratku na autě" : "Napiš ISO kód";
     $("answer").placeholder = "zkratka…";
     $("answer").setAttribute("autocapitalize", "characters");
   } else {
     $("qAsk").textContent = current.code;
-    $("qHint").textContent = "Napiš český název státu";
+    $("qHint").textContent = (kind === "mpz" ? "MPZ na autě – " : "ISO kód – ") + "napiš český název státu";
     $("answer").placeholder = "stát…";
     $("answer").setAttribute("autocapitalize", "sentences");
   }
