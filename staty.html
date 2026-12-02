@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<!-- Verze nahrána: 02.12.2026 19:57 -->
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Státy a zkratky – trenažér</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #f2f4f8;
+    color: #1d2433;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 18px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+  h1 { font-size: 1.4rem; margin: 0; }
+  .btn {
+    font: inherit; border: none; border-radius: 10px; padding: 10px 16px;
+    cursor: pointer; background: #2f5bd3; color: #fff; font-weight: 600;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn.grey { background: #6b7385; }
+  .btn.red { background: #c62828; }
+  .btn.small { padding: 7px 12px; font-size: 0.9rem; }
+  .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); margin-bottom: 14px; }
+  .setup label { display: block; font-weight: 600; margin: 10px 0 6px; }
+  select, input[type=text] {
+    font: inherit; width: 100%; padding: 12px; border-radius: 10px;
+    border: 2px solid #c9cfdb; background: #fff; font-size: 1.1rem;
+  }
+  select:focus, input[type=text]:focus { outline: none; border-color: #2f5bd3; }
+  .setup .btn { margin-top: 16px; width: 100%; font-size: 1.15rem; padding: 14px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.95rem; margin-bottom: 12px; }
+  .stats span { background: #eef1f7; border-radius: 8px; padding: 5px 10px; }
+  .stats b { font-variant-numeric: tabular-nums; }
+  .question { text-align: center; padding: 8px 0 14px; }
+  .question .cont { font-size: 0.9rem; color: #6b7385; min-height: 1.2em; }
+  .question .ask { font-size: 2.1rem; font-weight: 700; margin: 6px 0; word-break: break-word; }
+  .question .hint { font-size: 0.95rem; color: #6b7385; }
+  .answer-row { display: flex; gap: 8px; }
+  .answer-row input { flex: 1; text-transform: uppercase; }
+  input.wrong { border-color: #c62828; background: #fdecec; animation: shake 0.3s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  .feedback { min-height: 1.4em; margin-top: 8px; font-size: 0.95rem; color: #c62828; text-align: center; }
+  .history { list-style: none; margin: 0; padding: 0; }
+  .history li {
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border-bottom: 1px solid #eef1f7; font-size: 1.05rem;
+  }
+  .history li .q { font-weight: 600; }
+  .history li.ok { color: #1b7f3b; }
+  .history li.help { color: #c62828; }
+  .history li .note { font-size: 0.85rem; opacity: 0.8; }
+  .done { text-align: center; }
+  .done h2 { margin-top: 0; }
+  .done p { font-size: 1.15rem; }
+  .done-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .round-info { text-align: center; font-weight: 600; color: #c62828; min-height: 0; }
+  .round-info:empty { display: none; }
+  .hidden { display: none !important; }
+
+  /* mobil */
+  body.mobile .wrap { padding: 10px; }
+  body.mobile h1 { font-size: 1.15rem; }
+  body.mobile .question .ask { font-size: 1.7rem; }
+  body.mobile .answer-row input { min-width: 0; }
+  body.mobile .answer-row .btn { flex: 0 0 auto; padding: 10px 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Státy a zkratky</h1>
+    <button class="btn grey small" id="fsBtn" type="button">⛶ Celá obrazovka</button>
+  </header>
+
+  <!-- NASTAVENÍ -->
+  <div class="card setup" id="setup">
+    <label for="selCont">Světadíl</label>
+    <select id="selCont"></select>
+
+    <label for="selMode">Co se zadává</label>
+    <select id="selMode">
+      <option value="state">Stát → napiš zkratku</option>
+      <option value="code">Zkratka → napiš stát</option>
+    </select>
+
+    <button class="btn" id="startBtn" type="button">Start</button>
+  </div>
+
+  <!-- HRA -->
+  <div id="game" class="hidden">
+    <div class="card">
+      <div class="stats">
+        <span>Zbývá: <b id="stLeft">0</b></span>
+        <span>Správně: <b id="stOk">0</b></span>
+        <span>Chybně: <b id="stErr">0</b></span>
+      </div>
+      <div class="round-info" id="roundInfo"></div>
+      <div class="question">
+        <div class="cont" id="qCont"></div>
+        <div class="ask" id="qAsk"></div>
+        <div class="hint" id="qHint"></div>
+      </div>
+      <div class="answer-row">
+        <input type="text" id="answer" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button class="btn red" id="helpBtn" type="button">HELP</button>
+      </div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+
+    <div class="card done hidden" id="doneCard">
+      <h2 id="doneTitle">Hotovo!</h2>
+      <p id="doneText"></p>
+      <div class="done-btns">
+        <button class="btn red" id="retryBtn" type="button">Projet chybné</button>
+        <button class="btn" id="againBtn" type="button">Znovu vše</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <ul class="history" id="history"></ul>
+    </div>
+
+    <div style="text-align:center">
+      <button class="btn grey small" id="backBtn" type="button">← Zpět na nastavení</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Data: "České jméno|Anglické jméno|Zkratka"
+const DATA = {
+  "Evropa": [
+    "Albánie|Albania|AL","Andorra|Andorra|AD","Belgie|Belgium|BE","Bělorusko|Belarus|BY",
+    "Bosna a Hercegovina|Bosnia and Herzegovina|BA","Bulharsko|Bulgaria|BG","Černá Hora|Montenegro|ME",
+    "Česká republika|Czech Republic|CZ","Chorvatsko|Croatia|HR","Dánsko|Denmark|DK","Estonsko|Estonia|EE",
+    "Faerské ostrovy|Faroe Islands|FO","Finsko|Finland|FI","Francie|France|FR","Gibraltar|Gibraltar|GI",
+    "Guernsey|Guernsey|GG","Irsko|Ireland|IE","Island|Iceland|IS","Itálie|Italy|IT","Jersey|Jersey|JE",
+    "Kosovo|Kosovo|XK","Kypr|Cyprus|CY","Lichtenštejnsko|Liechtenstein|LI","Litva|Lithuania|LT",
+    "Lotyšsko|Latvia|LV","Lucembursko|Luxembourg|LU","Maďarsko|Hungary|HU",
+    "Severní Makedonie (Makedonie)|North Macedonia|MK","Malta|Malta|MT","Man (ostrov)|Isle of Man|IM",
+    "Moldavsko|Moldova|MD","Monako|Monaco|MC","Německo|Germany|DE","Nizozemsko|Netherlands|NL",
+    "Norsko|Norway|NO","Polsko|Poland|PL","Portugalsko|Portugal|PT","Rakousko|Austria|AT","Řecko|Greece|GR",
+    "Rumunsko|Romania|RO","Rusko|Russia|RU","San Marino|San Marino|SM","Slovensko|Slovakia|SK",
+    "Slovinsko|Slovenia|SI","Španělsko|Spain|ES","Špicberky a Jan Mayen|Svalbard and Jan Mayen|SJ",
+    "Spojené království|United Kingdom|GB","Srbsko|Serbia|RS","Švédsko|Sweden|SE","Švýcarsko|Switzerland|CH",
+    "Ukrajina|Ukraine|UA","Vatikán|Vatican|VA"
+  ],
+  "Asie": [
+    "Afghánistán|Afghanistan|AF","Arménie|Armenia|AM","Ázerbajdžán|Azerbaijan|AZ","Bahrajn|Bahrain|BH",
+    "Bangladéš|Bangladesh|BD","Bhútán|Bhutan|BT","Britské indickooceánské území|British Indian Ocean Territory|IO",
+    "Brunej|Brunei|BN","Čína|China|CN","Filipíny|Philippines|PH","Gruzie|Georgia|GE","Hongkong|Hong Kong|HK",
+    "Indie|India|IN","Indonésie|Indonesia|ID","Irák|Iraq|IQ","Írán|Iran|IR","Izrael|Israel|IL",
+    "Japonsko|Japan|JP","Jemen|Yemen|YE","Jižní Korea|South Korea|KR","Jordánsko|Jordan|JO",
+    "Kambodža|Cambodia|KH","Katar|Qatar|QA","Kazachstán|Kazakhstan|KZ","Kuvajt|Kuwait|KW",
+    "Kyrgyzstán|Kyrgyzstan|KG","Laos|Laos|LA","Libanon|Lebanon|LB","Macao|Macau|MO","Malajsie|Malaysia|MY",
+    "Maledivy|Maldives|MV","Mongolsko|Mongolia|MN","Myanmar (Barma)|Myanmar|MM","Nepál|Nepal|NP",
+    "Omán|Oman|OM","Pákistán|Pakistan|PK","Palestina|Palestine|PS","Saudská Arábie|Saudi Arabia|SA",
+    "Severní Korea|North Korea|KP","Singapur|Singapore|SG","Spojené arabské emiráty|United Arab Emirates|AE",
+    "Srí Lanka|Sri Lanka|LK","Sýrie|Syria|SY","Tádžikistán|Tajikistan|TJ","Tchaj-wan|Taiwan|TW",
+    "Thajsko|Thailand|TH","Turecko|Turkey|TR","Turkmenistán|Turkmenistan|TM","Uzbekistán|Uzbekistan|UZ",
+    "Vietnam|Vietnam|VN","Východní Timor|East Timor|TL"
+  ],
+  "Afrika": [
+    "Alžírsko|Algeria|DZ","Angola|Angola|AO","Benin|Benin|BJ","Botswana|Botswana|BW",
+    "Burkina Faso|Burkina Faso|BF","Burundi|Burundi|BI","Čad|Chad|TD",
+    "Demokratická republika Kongo|Democratic Republic of the Congo|CD","Džibuti|Djibouti|DJ","Egypt|Egypt|EG",
+    "Eritrea|Eritrea|ER","Etiopie|Ethiopia|ET","Gabon|Gabon|GA","Gambie|Gambia|GM","Ghana|Ghana|GH",
+    "Guinea|Guinea|GN","Guinea-Bissau|Guinea-Bissau|GW","Jižní Afrika|South Africa|ZA",
+    "Jižní Súdán|South Sudan|SS","Kamerun|Cameroon|CM","Kapverdy|Cape Verde|CV","Keňa|Kenya|KE",
+    "Komory|Comoros|KM","Konžská republika|Republic of the Congo|CG","Lesotho|Lesotho|LS",
+    "Libérie|Liberia|LR","Libye|Libya|LY","Madagaskar|Madagascar|MG","Malawi|Malawi|MW","Mali|Mali|ML",
+    "Maroko|Morocco|MA","Mauretánie|Mauritania|MR","Mauricius|Mauritius|MU","Mayotte|Mayotte|YT",
+    "Mosambik|Mozambique|MZ","Namibie|Namibia|NA","Niger|Niger|NE","Nigérie|Nigeria|NG",
+    "Pobřeží slonoviny|Ivory Coast|CI","Réunion|Reunion|RE","Rovníková Guinea|Equatorial Guinea|GQ",
+    "Rwanda|Rwanda|RW","Senegal|Senegal|SN","Seychely|Seychelles|SC","Sierra Leone|Sierra Leone|SL",
+    "Somálsko|Somalia|SO","Středoafrická republika|Central African Republic|CF","Súdán|Sudan|SD",
+    "Svatá Helena|Saint Helena|SH","Svatý Tomáš a Princův ostrov|Sao Tome and Principe|ST",
+    "Eswatini (Svazijsko)|Eswatini|SZ","Tanzanie|Tanzania|TZ","Togo|Togo|TG","Tunisko|Tunisia|TN","Uganda|Uganda|UG",
+    "Zambie|Zambia|ZM","Západní Sahara|Western Sahara|EH","Zimbabwe|Zimbabwe|ZW"
+  ],
+  "Severní Amerika": [
+    "Americké Panenské ostrovy|U.S. Virgin Islands|VI","Anguilla|Anguilla|AI",
+    "Antigua a Barbuda|Antigua and Barbuda|AG","Aruba|Aruba|AW","Bahamy|Bahamas|BS","Barbados|Barbados|BB",
+    "Belize|Belize|BZ","Bermudy|Bermuda|BM","Britské Panenské ostrovy|British Virgin Islands|VG",
+    "Curaçao|Curaçao|CW","Dominika|Dominica|DM","Dominikánská republika|Dominican Republic|DO",
+    "El Salvador|El Salvador|SV","Grenada|Grenada|GD","Grónsko|Greenland|GL","Guatemala|Guatemala|GT",
+    "Haiti|Haiti|HT","Honduras|Honduras|HN","Jamajka|Jamaica|JM","Kajmanské ostrovy|Cayman Islands|KY",
+    "Kanada|Canada|CA","Kostarika|Costa Rica|CR","Kuba|Cuba|CU","Mexiko|Mexico|MX",
+    "Montserrat|Montserrat|MS","Nikaragua|Nicaragua|NI","Panama|Panama|PA","Portoriko|Puerto Rico|PR",
+    "Saint Pierre a Miquelon|Saint Pierre and Miquelon|PM","Sint Maarten|Sint Maarten|SX",
+    "Spojené státy americké|United States|US","Svatá Lucie|Saint Lucia|LC",
+    "Svatý Bartoloměj|Saint Barthelemy|BL","Svatý Kryštof a Nevis|Saint Kitts and Nevis|KN",
+    "Svatý Martin|Saint Martin|MF","Svatý Vincenc a Grenadiny|Saint Vincent and the Grenadines|VC",
+    "Trinidad a Tobago|Trinidad and Tobago|TT","Turks a Caicos|Turks and Caicos Islands|TC"
+  ],
+  "Jižní Amerika": [
+    "Argentina|Argentina|AR","Bolívie|Bolivia|BO","Brazílie|Brazil|BR","Chile|Chile|CL",
+    "Ekvádor|Ecuador|EC","Falklandy|Falkland Islands|FK","Guyana|Guyana|GY","Kolumbie|Colombia|CO",
+    "Paraguay|Paraguay|PY","Peru|Peru|PE","Surinam|Suriname|SR","Uruguay|Uruguay|UY","Venezuela|Venezuela|VE"
+  ],
+  "Oceánie": [
+    "Americká Samoa|American Samoa|AS","Austrálie|Australia|AU","Cookovy ostrovy|Cook Islands|CK",
+    "Fidži|Fiji|FJ","Francouzská Polynésie|French Polynesia|PF","Guam|Guam|GU","Kiribati|Kiribati|KI",
+    "Kokosové ostrovy|Cocos Islands|CC","Marshallovy ostrovy|Marshall Islands|MH",
+    "Mikronésie|Micronesia|FM","Nauru|Nauru|NR","Niue|Niue|NU","Nová Kaledonie|New Caledonia|NC",
+    "Nový Zéland|New Zealand|NZ","Palau|Palau|PW","Papua-Nová Guinea|Papua New Guinea|PG",
+    "Pitcairnovy ostrovy|Pitcairn|PN","Samoa|Samoa|WS","Severní Mariany|Northern Mariana Islands|MP",
+    "Šalamounovy ostrovy|Solomon Islands|SB","Tokelau|Tokelau|TK","Tonga|Tonga|TO","Tuvalu|Tuvalu|TV",
+    "Vánoční ostrov|Christmas Island|CX","Vanuatu|Vanuatu|VU","Wallis a Futuna|Wallis and Futuna|WF"
+  ],
+  "Antarktida": [
+    "Antarktida|Antarctica|AQ"
+  ]
+};
+
+// ---------- pomocné ----------
+const $ = id => document.getElementById(id);
+
+// sjednocení textu pro porovnání: malá písmena, bez diakritiky, bez pomlček a vícenásobných mezer
+function norm(s) {
+  return s.toLowerCase()
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[-–]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// přijatelné odpovědi pro český název: celý název, název bez závorky i text v závorce
+function acceptedNames(cz) {
+  const out = [cz];
+  const m = cz.match(/^(.*?)\s*\((.*)\)\s*$/);
+  if (m) { out.push(m[1], m[2]); }
+  return out.map(norm);
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ---------- rozpoznání zařízení ----------
+function detectMobile() {
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+    || window.matchMedia("(pointer: coarse)").matches
+    || window.innerWidth < 768;
+  document.body.classList.toggle("mobile", isMobile);
+}
+detectMobile();
+window.addEventListener("resize", detectMobile);
+
+// ---------- celá obrazovka ----------
+function fsActive() { return document.fullscreenElement || document.webkitFullscreenElement; }
+function toggleFullscreen() {
+  const el = document.documentElement;
+  if (!fsActive()) {
+    (el.requestFullscreen || el.webkitRequestFullscreen || function(){}).call(el);
+  } else {
+    (document.exitFullscreen || document.webkitExitFullscreen || function(){}).call(document);
+  }
+}
+$("fsBtn").addEventListener("click", toggleFullscreen);
+function updateFsBtn() { $("fsBtn").textContent = fsActive() ? "✕ Zavřít celou obrazovku" : "⛶ Celá obrazovka"; }
+document.addEventListener("fullscreenchange", updateFsBtn);
+document.addEventListener("webkitfullscreenchange", updateFsBtn);
+
+// ---------- nastavení ----------
+const selCont = $("selCont");
+(function fillContinents() {
+  const total = Object.values(DATA).reduce((s, a) => s + a.length, 0);
+  selCont.add(new Option(`Vše (${total})`, "__ALL__"));
+  for (const k of Object.keys(DATA)) selCont.add(new Option(`${k} (${DATA[k].length})`, k));
+})();
+
+// ---------- stav hry ----------
+let queue = [], current = null, mode = "state", contSel = "__ALL__";
+let cntOk = 0;              // správně napoprvé v tomto kole
+let missed = [];            // chybné v tomto kole (špatný pokus nebo HELP) – půjdou do opakování
+let currentMissed = false;  // aktuální položka už měla chybu
+let round = 1, roundTotal = 0;
+
+function buildQueue() {
+  const list = [];
+  const conts = contSel === "__ALL__" ? Object.keys(DATA) : [contSel];
+  for (const c of conts) {
+    for (const row of DATA[c]) {
+      const [cz, en, code] = row.split("|");
+      list.push({ cz, en, code, cont: c });
+    }
+  }
+  return shuffle(list);
+}
+
+function startGame() {
+  contSel = selCont.value;
+  mode = $("selMode").value;
+  round = 1;
+  startRound(buildQueue());
+}
+
+function startRound(items) {
+  queue = items;
+  roundTotal = items.length;
+  cntOk = 0;
+  missed = [];
+  $("roundInfo").textContent = round === 1 ? "" : `Opakování chybných – ${round - 1}. kolo`;
+  $("history").innerHTML = "";
+  $("doneCard").classList.add("hidden");
+  $("setup").classList.add("hidden");
+  $("game").classList.remove("hidden");
+  setInputsEnabled(true);
+  nextQuestion();
+}
+
+function setInputsEnabled(on) {
+  $("answer").disabled = !on;
+  $("helpBtn").disabled = !on;
+}
+
+function updateStats() {
+  $("stLeft").textContent = queue.length + (current ? 1 : 0);
+  $("stOk").textContent = cntOk;
+  $("stErr").textContent = missed.length + (currentMissed ? 1 : 0);
+}
+
+function nextQuestion() {
+  current = queue.shift() || null;
+  currentMissed = false;
+  $("feedback").textContent = "";
+  $("answer").value = "";
+  $("answer").classList.remove("wrong");
+  if (!current) { finish(); return; }
+  $("qCont").textContent = contSel === "__ALL__" ? current.cont : "";
+  if (mode === "state") {
+    $("qAsk").textContent = current.cz;
+    $("qHint").textContent = "Napiš zkratku";
+    $("answer").placeholder = "zkratka…";
+    $("answer").setAttribute("autocapitalize", "characters");
+  } else {
+    $("qAsk").textContent = current.code;
+    $("qHint").textContent = "Napiš český název státu";
+    $("answer").placeholder = "stát…";
+    $("answer").setAttribute("autocapitalize", "sentences");
+  }
+  updateStats();
+  $("answer").focus();
+}
+
+function isCorrect(val) {
+  if (mode === "state") return norm(val) === norm(current.code);
+  return acceptedNames(current.cz).includes(norm(val));
+}
+
+function addHistory(kind) {
+  const li = document.createElement("li");
+  li.className = kind;
+  const left = mode === "state" ? current.cz : current.code;
+  const right = mode === "state" ? current.code : current.cz;
+  li.innerHTML = `<span class="q"></span><span class="a"></span>`;
+  li.querySelector(".q").textContent = left;
+  li.querySelector(".a").textContent = right;
+  $("history").prepend(li);
+}
+
+// položka hotová: napoprvé správně = zeleně, jinak červeně a jde do opakování
+function resolveCurrent() {
+  if (currentMissed) {
+    missed.push(current);
+    addHistory("help");
+  } else {
+    cntOk++;
+    addHistory("ok");
+  }
+  currentMissed = false;
+  nextQuestion();
+}
+
+function check() {
+  if (!current) return;
+  const val = $("answer").value;
+  if (!val.trim()) { $("answer").focus(); return; }
+  if (isCorrect(val)) {
+    resolveCurrent();
+  } else {
+    currentMissed = true;
+    updateStats();
+    const inp = $("answer");
+    inp.classList.remove("wrong"); void inp.offsetWidth; inp.classList.add("wrong");
+    $("feedback").textContent = "Špatně – zkus to znovu, nebo dej HELP.";
+    inp.select();
+  }
+}
+
+function help() {
+  if (!current) return;
+  currentMissed = true;
+  resolveCurrent();
+}
+
+function finish() {
+  current = null;
+  updateStats();
+  setInputsEnabled(false);
+  $("qCont").textContent = "";
+  $("qAsk").textContent = "✔";
+  $("qHint").textContent = "";
+  const bad = missed.length;
+  $("doneTitle").textContent = bad === 0
+    ? (round === 1 ? "Bez chyby!" : "Hotovo – všechno už bez chyby!")
+    : "Konec kola";
+  $("doneText").innerHTML =
+    `Celkem: <b>${roundTotal}</b> &nbsp; Správně: <b style="color:#1b7f3b">${cntOk}</b> &nbsp; Chybně: <b style="color:#c62828">${bad}</b>`;
+  $("retryBtn").textContent = `Projet chybné (${bad})`;
+  $("retryBtn").classList.toggle("hidden", bad === 0);
+  $("doneCard").classList.remove("hidden");
+}
+
+function retryMissed() {
+  round++;
+  startRound(shuffle(missed.slice()));
+}
+
+$("startBtn").addEventListener("click", startGame);
+$("helpBtn").addEventListener("click", help);
+// Enter = potvrzení; špatná odpověď se započítá jako chyba
+$("answer").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); check(); } });
+// průběžná kontrola: jakmile je napsáno správně, zapíše se a jde se hned na další
+let composing = false;
+function liveCheck() {
+  $("answer").classList.remove("wrong");
+  $("feedback").textContent = "";
+  if (composing || !current || !isCorrect($("answer").value)) return;
+  const done = current;
+  // vyhodnotit až po dokončení zápisu znaku, jinak prohlížeč vrátí text zpět do políčka
+  setTimeout(() => {
+    if (current !== done) return;
+    resolveCurrent();
+    clearAnswer();
+  }, 0);
+}
+function clearAnswer() {
+  const inp = $("answer");
+  inp.value = "";
+  // pojistka: znovu vyčistit po dalším vykreslení (klávesnice na mobilu / IME)
+  requestAnimationFrame(() => { inp.value = ""; });
+}
+$("answer").addEventListener("compositionstart", () => { composing = true; });
+$("answer").addEventListener("compositionend", () => { composing = false; liveCheck(); });
+$("answer").addEventListener("input", liveCheck);
+$("againBtn").addEventListener("click", startGame);
+$("retryBtn").addEventListener("click", retryMissed);
+$("backBtn").addEventListener("click", () => {
+  current = null; queue = [];
+  $("game").classList.add("hidden");
+  $("setup").classList.remove("hidden");
+});
+</script>
+</body>
+</html>
